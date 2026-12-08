@@ -17,7 +17,8 @@
   "pending_management_state",
   "approved_state",
   "rejected_state",
-  "discount_policies"
+  "discount_policies",
+  "incentive_slabs"
  ],
  "fields": [
   {
@@ -91,12 +92,18 @@
    "fieldtype": "Table",
    "label": "Discount Policies",
    "options": "Dealership Discount Policy"
+  },
+  {
+   "fieldname": "incentive_slabs",
+   "fieldtype": "Table",
+   "label": "Incentive Slabs",
+   "options": "Dealership Incentive Slab"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 11:08:42.438801",
+ "modified": "2026-12-08 12:24:51.512968",
  "modified_by": "Administrator",
  "module": "Auto Dealership",
  "name": "Dealership Selling Settings",
