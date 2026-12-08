@@ -253,3 +253,17 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+permission_query_conditions = {
+    "Lead": "auto_dealership.permissions.lead_query",
+    "Opportunity": "auto_dealership.permissions.opportunity_query",
+    "ToDo": "auto_dealership.permissions.todo_query",
+    "Event": "auto_dealership.permissions.event_query",
+}
+
+has_permission = {
+    "Lead": "auto_dealership.permissions.lead_has_permission",
+    "Opportunity": "auto_dealership.permissions.opportunity_has_permission",
+    "ToDo": "auto_dealership.permissions.todo_has_permission",
+    "Event": "auto_dealership.permissions.event_has_permission",
+}
