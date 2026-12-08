@@ -1,0 +1,124 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:settings_name",
+ "creation": "2026-12-08 10:56:09.453374",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "settings_name",
+  "direct_approval_limit",
+  "sales_manager_approval_limit",
+  "sales_user_role",
+  "sales_manager_role",
+  "management_role",
+  "system_management_role",
+  "pending_sales_manager_state",
+  "pending_management_state",
+  "approved_state",
+  "rejected_state",
+  "discount_policies"
+ ],
+ "fields": [
+  {
+   "fieldname": "settings_name",
+   "fieldtype": "Data",
+   "label": "Settings Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "direct_approval_limit",
+   "fieldtype": "Currency",
+   "label": "Direct Approval Limit",
+   "options": "500000"
+  },
+  {
+   "fieldname": "sales_manager_approval_limit",
+   "fieldtype": "Currency",
+   "label": "Sales Manager Approval Limit",
+   "options": "1500000"
+  },
+  {
+   "fieldname": "sales_user_role",
+   "fieldtype": "Link",
+   "label": "Sales User Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "sales_manager_role",
+   "fieldtype": "Link",
+   "label": "Sales Manager Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "management_role",
+   "fieldtype": "Link",
+   "label": "Management Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "system_management_role",
+   "fieldtype": "Link",
+   "label": "System Management Role",
+   "options": "Role"
+  },
+  {
+   "default": "Pending Sales Manager",
+   "fieldname": "pending_sales_manager_state",
+   "fieldtype": "Data",
+   "label": "Pending Sales Manager State"
+  },
+  {
+   "default": "Pending Management",
+   "fieldname": "pending_management_state",
+   "fieldtype": "Data",
+   "label": "Pending Management State"
+  },
+  {
+   "default": "Approved ",
+   "fieldname": "approved_state",
+   "fieldtype": "Data",
+   "label": "Approved State"
+  },
+  {
+   "default": "Rejected",
+   "fieldname": "rejected_state",
+   "fieldtype": "Data",
+   "label": "Rejected State"
+  },
+  {
+   "fieldname": "discount_policies",
+   "fieldtype": "Table",
+   "label": "Discount Policies",
+   "options": "Dealership Discount Policy"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-08 11:08:42.438801",
+ "modified_by": "Administrator",
+ "module": "Auto Dealership",
+ "name": "Dealership Selling Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -267,3 +267,9 @@ has_permission = {
     "ToDo": "auto_dealership.permissions.todo_has_permission",
     "Event": "auto_dealership.permissions.event_has_permission",
 }
+
+doc_events = {
+    "Quotation": {
+        "validate": "auto_dealership.events.quotation.validate_quotation_approval"
+    }
+}

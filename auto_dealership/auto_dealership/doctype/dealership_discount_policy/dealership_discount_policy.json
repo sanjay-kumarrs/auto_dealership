@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-08 11:07:30.661830",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "role",
+  "maximum_discount",
+  "unrestricted_discount"
+ ],
+ "fields": [
+  {
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "label": "Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "maximum_discount",
+   "fieldtype": "Percent",
+   "label": "Maximum Discount"
+  },
+  {
+   "default": "0",
+   "fieldname": "unrestricted_discount",
+   "fieldtype": "Check",
+   "label": "Unrestricted Discount"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-08 11:08:26.517249",
+ "modified_by": "Administrator",
+ "module": "Auto Dealership",
+ "name": "Dealership Discount Policy",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
