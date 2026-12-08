@@ -272,5 +272,8 @@ has_permission = {
 doc_events = {
     "Quotation": {
         "validate": "auto_dealership.events.quotation.validate_quotation_approval"
+    },
+    "Purchase Order": {
+        "validate": "auto_dealership.events.purchase_order.validate_purchase_order_approval"
     }
 }

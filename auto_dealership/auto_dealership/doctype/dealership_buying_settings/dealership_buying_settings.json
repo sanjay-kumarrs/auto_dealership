@@ -1,0 +1,103 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:settings_name",
+ "creation": "2026-12-08 15:29:57.884234",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "settings_name",
+  "purchase_manager_approval_limit",
+  "purchase_user_role",
+  "purchase_manager_role",
+  "management_role",
+  "column_break_qmcj",
+  "pending_purchase_manager_state",
+  "pending_management_state",
+  "approved_state",
+  "rejected_state"
+ ],
+ "fields": [
+  {
+   "fieldname": "settings_name",
+   "fieldtype": "Data",
+   "label": "Settings Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "purchase_manager_approval_limit",
+   "fieldtype": "Currency",
+   "label": "Purchase Manager Approval Limit"
+  },
+  {
+   "fieldname": "purchase_user_role",
+   "fieldtype": "Link",
+   "label": "Purchase User Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "purchase_manager_role",
+   "fieldtype": "Link",
+   "label": "Purchase Manager Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "management_role",
+   "fieldtype": "Link",
+   "label": "Management Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "pending_purchase_manager_state",
+   "fieldtype": "Data",
+   "label": "Pending Purchase Manager State"
+  },
+  {
+   "fieldname": "pending_management_state",
+   "fieldtype": "Data",
+   "label": "Pending Management State"
+  },
+  {
+   "fieldname": "approved_state",
+   "fieldtype": "Data",
+   "label": "Approved State"
+  },
+  {
+   "fieldname": "rejected_state",
+   "fieldtype": "Data",
+   "label": "Rejected State"
+  },
+  {
+   "fieldname": "column_break_qmcj",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-08 15:37:01.292124",
+ "modified_by": "Administrator",
+ "module": "Auto Dealership",
+ "name": "Dealership Buying Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
