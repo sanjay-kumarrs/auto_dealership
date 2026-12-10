@@ -941,6 +941,15 @@
     }
   }
 
+  function hasItemPriceAdjustment(item) {
+    return (
+      Boolean(item.pricing_rules) ||
+      ["discount_percentage", "discount_amount", "margin_rate_or_amount"].some(
+        (fieldname) => Number(item[fieldname] || 0) !== 0
+      )
+    );
+  }
+
   async function loadItem(input, dt, host, parentFields) {
     const row = input.closest("tr");
     const itemCode = input.value.trim();
@@ -951,8 +960,11 @@
     const qtyVal = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
 
     const scalarVals = getParentScalarValues(host, parentFields);
-    const parentDoc = { doctype: dt, ...scalarVals };
-    const args = { doctype: dt, item_code: itemCode, qty: qtyVal, ...scalarVals };
+    const itemParentValues = { ...scalarVals };
+    // Keep the quotation-level amount discount out of the item pricing request.
+    delete itemParentValues.discount_amount;
+    const parentDoc = { doctype: dt, ...itemParentValues };
+    const args = { doctype: dt, item_code: itemCode, qty: qtyVal, ...itemParentValues };
 
     if (!(Number(args.conversion_rate) > 0)) {
       args.conversion_rate = 1;
@@ -997,14 +1009,21 @@
     if (!(Number(result.conversion_factor) > 0)) result.conversion_factor = 1;
     result.qty = qtyVal;
 
+    if (
+      Number(result.price_list_rate) > 0 &&
+      (!(Number(result.rate) > 0) || !hasItemPriceAdjustment(result))
+    ) {
+      result.rate = Number(result.price_list_rate);
+    }
+
     if (!Number(result.rate) && (sellingDoctypes.has(dt) || buyingDoctypes.has(dt))) {
       const selling = sellingDoctypes.has(dt);
-      const priceList = args[selling ? "selling_price_list" : "buying_price_list"];
+      const priceList = args[selling ? "selling_price_list" : "buying_price_list"] || args.price_list;
       if (priceList) {
         try {
           const price = await api("frappe.client.get_value", {
             doctype: "Item Price",
-            filters: { item_code: itemCode, price_list: priceList, ...(selling ? { selling: 1 } : { buying: 1 }) },
+            filters: { item_code: itemCode, price_list: priceList },
             fieldname: "price_list_rate",
           });
           if (price?.price_list_rate != null) {
@@ -1039,7 +1058,18 @@
   }
 
   function bindChildRow(tr, cm, dt, host, parentFields, initialRowData = null) {
-    if (initialRowData) tr._rowData = { ...initialRowData };
+    if (initialRowData) {
+      tr._rowData = { ...initialRowData };
+      if (
+        Number(tr._rowData.price_list_rate) > 0 &&
+        (!(Number(tr._rowData.rate) > 0) || !hasItemPriceAdjustment(tr._rowData))
+      ) {
+        tr._rowData.rate = Number(tr._rowData.price_list_rate);
+        const rateInput = tr.querySelector('[data-field="rate"]');
+        if (rateInput) rateInput.value = String(tr._rowData.rate);
+        updateRowAmount(tr);
+      }
+    }
     const removeBtn = tr.querySelector("[data-remove-row]");
     if (removeBtn) {
       removeBtn.onclick = () => tr.remove();
@@ -1095,6 +1125,16 @@
     bindLinks(tr, cm.fields, host);
   }
 
+  function refreshPricedRows(host, dt) {
+    if (!sellingDoctypes.has(dt) && !buyingDoctypes.has(dt)) return;
+    host.querySelectorAll(".child-host tbody tr").forEach((row) => {
+      const itemInput = row.querySelector('[data-field="item_code"]');
+      if (!itemInput?.value.trim() || typeof itemInput._runLookup !== "function") return;
+      itemInput._lastLookedUp = "";
+      itemInput._runLookup();
+    });
+  }
+
   function bindPartyAutoFill(host, dt, fields) {
     const partyFieldName = fields.some((f) => f.fieldname === "customer")
       ? "customer"
@@ -1145,12 +1185,22 @@
           "payment_terms_template",
           "taxes_and_charges",
         ];
+        let priceListChanged = false;
         syncFields.forEach((fname) => {
           const val = details[fname];
           if (val === undefined || val === null || val === "") return;
           const el = getParentScalarEl(host, fname);
-          if (el) el.value = val;
+          if (el) {
+            if (
+              ["selling_price_list", "buying_price_list"].includes(fname) &&
+              el.value !== String(val)
+            ) {
+              priceListChanged = true;
+            }
+            el.value = val;
+          }
         });
+        if (priceListChanged) refreshPricedRows(host, dt);
       } catch (_) {}
     };
 
@@ -1249,6 +1299,15 @@
     }
 
     host.querySelectorAll(".form-panel").forEach((panel) => bindLinks(panel, fields, host));
+    const priceListField = sellingDoctypes.has(dt)
+      ? "selling_price_list"
+      : buyingDoctypes.has(dt)
+      ? "buying_price_list"
+      : null;
+    const priceListInput = priceListField && getParentScalarEl(host, priceListField);
+    if (priceListInput) {
+      priceListInput.addEventListener("change", () => refreshPricedRows(host, dt));
+    }
     bindPartyAutoFill(host, dt, fields);
 
     host.querySelector("#record-form").onsubmit = async (e) => {

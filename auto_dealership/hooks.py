@@ -277,7 +277,10 @@ doc_events = {
 
     "Opportunity": {
     "validate": "auto_dealership.events.opportunity.validate_next_followup_date"
-}
+    },
+    "Lead": {
+    "validate": "auto_dealership.events.lead.validate_lead_contact_details"
+    }
 
 }
 

@@ -246,6 +246,8 @@ def validate_quotation_discount(doc, settings, roles):
 
         if doc.apply_discount_on == "Net Total":
             discount_base = flt(doc.net_total)
+        elif doc.apply_discount_on == "Grand Total":
+            discount_base = flt(doc.grand_total)
         else:
             discount_base = flt(doc.total)
 
