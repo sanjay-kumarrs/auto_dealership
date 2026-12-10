@@ -57,12 +57,7 @@ app_license = "mit"
 # ----------
 
 # application home page (will override Website Settings)
-# home_page = "login"
-
-# website user home page (by Role)
-# role_home_page = {
-# 	"Role": "home_page"
-# }
+home_page = "dealership-login"
 
 # Generators
 # ----------
@@ -275,5 +270,31 @@ doc_events = {
     },
     "Purchase Order": {
         "validate": "auto_dealership.events.purchase_order.validate_purchase_order_approval"
-    }
+    },
+    "Customer": {
+    "validate": "auto_dealership.events.customer.validate_corporate_customer_details"
+    },
+
+    "Opportunity": {
+    "validate": "auto_dealership.events.opportunity.validate_next_followup_date"
 }
+
+}
+
+fixtures = [
+    {
+    "dt": "Custom Field",
+    "filters": [
+        [
+            "name",
+            "in",
+            [
+                "Customer-custom_gst_number",
+                "Customer-custom_company_registration_number",
+            ],
+        ]
+    ],
+},
+]
+
+before_request = ["auto_dealership.routing.redirect_non_admin_desk_users"]

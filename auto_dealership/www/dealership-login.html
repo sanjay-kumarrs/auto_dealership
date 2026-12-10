@@ -1,0 +1,10 @@
+{% extends "templates/web.html" %}
+{% block title %}Sign in | Prime Auto Solutions{% endblock %}
+{% block page_content %}
+<link rel="stylesheet" href="/assets/auto_dealership/dealership/css/app.css?v=2">
+<main id="pas-app" class="login-page">
+  <section class="login-brand"><div class="brand-mark">PAS</div><p class="eyebrow">Prime Auto Solutions</p><h1>Dealership ERP</h1><p class="brand-copy">A clear workspace for customer relationships, vehicle sales, purchasing, and the follow-through that brings every deal home.</p><div class="login-foot">CRM · Selling · Buying</div></section>
+  <section class="login-side"><form class="login-card" id="login-form"><p class="eyebrow">Secure workspace</p><h2>Welcome back</h2><p class="muted">Sign in with your ERPNext account.</p><label for="login-user">Username or email</label><input id="login-user" name="usr" autocomplete="username" required><label for="login-password">Password</label><div class="password-wrap"><input id="login-password" name="pwd" type="password" autocomplete="current-password" required><button id="toggle-password" class="password-toggle" type="button" aria-label="Show password">Show</button></div><div id="login-error" class="form-error" role="alert"></div><button id="login-submit" class="button button-primary button-wide" type="submit"><span>Sign in</span><span class="button-spinner" aria-hidden="true"></span></button></form></section>
+</main>
+<script src="/assets/auto_dealership/dealership/js/login.js?v=3" defer></script>
+{% endblock %}

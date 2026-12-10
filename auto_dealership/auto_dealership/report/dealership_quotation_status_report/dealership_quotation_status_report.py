@@ -47,12 +47,12 @@ def execute(filters=None):
             "fieldtype": "Data",
             "width": 160
         },
-        {
-            "label": _("Document Status"),
-            "fieldname": "status",
-            "fieldtype": "Data",
-            "width": 130
-        },
+        # {
+        #     "label": _("Document Status"),
+        #     "fieldname": "status",
+        #     "fieldtype": "Data",
+        #     "width": 130
+        # },
         {
             "label": _("Valid Till"),
             "fieldname": "valid_till",
