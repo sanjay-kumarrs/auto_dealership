@@ -521,8 +521,9 @@
 
   async function listPage(title, dt) {
     const host = document.querySelector("#content");
+    const createLabel = dt === "Purchase Invoice" ? "Create New Purchase Invoice" : "＋ New " + dt;
     host.innerHTML =
-      pageHead(title, "Records available to your account.", '<button class="button button-primary" id="new-record">＋ New ' + esc(dt) + "</button>") +
+      pageHead(title, "Records available to your account.", '<button class="button button-primary" id="new-record">' + esc(createLabel) + "</button>") +
       '<div class="panel"><div class="list-tools"><input id="list-search" placeholder="Search records"><button class="button" id="refresh-list">Refresh</button></div><div id="list-body" class="loading-line">Loading records…</div></div>';
 
     const meta = await metadata(dt).catch(() => null);
@@ -536,6 +537,21 @@
       .map((f) => f.fieldname);
     if (!cols.length) cols = ["name", "owner", "modified"];
     if (!cols.includes("name")) cols.unshift("name");
+    if (dt === "Quotation") {
+      const statusIndex = cols.indexOf("status");
+      if (statusIndex >= 0) {
+        cols[statusIndex] = "workflow_state";
+      } else if (!cols.includes("workflow_state")) {
+        cols.push("workflow_state");
+      }
+    }
+    if (
+      ["Purchase Order", "Purchase Receipt", "Purchase Invoice", "Sales Invoice"].includes(dt) &&
+      meta?.fields?.some((f) => f.fieldname === "status") &&
+      !cols.includes("status")
+    ) {
+      cols.push("status");
+    }
 
     let rows = [];
     async function load() {
@@ -560,7 +576,15 @@
       host.querySelector("#list-body").innerHTML = filtered.length
         ? '<div class="table-wrap"><table class="data-table"><thead><tr>' +
           cols
-            .map((c) => "<th>" + esc((meta?.fields || []).find((f) => f.fieldname === c)?.label || c.replaceAll("_", " ")) + "</th>")
+            .map((c) =>
+              "<th>" +
+              esc(
+                dt === "Quotation" && c === "workflow_state"
+                  ? "Status"
+                  : (meta?.fields || []).find((f) => f.fieldname === c)?.label || c.replaceAll("_", " ")
+              ) +
+              "</th>"
+            )
             .join("") +
           "<th></th></tr></thead><tbody>" +
           filtered
@@ -1324,7 +1348,20 @@
           const mergedDoc = coerceDocNumbers(fields, { ...doc, ...payload, name: doc.name });
           await api("frappe.client.save", { doc: JSON.stringify(mergedDoc) });
         } else {
-          await api("frappe.client.insert", { doc: JSON.stringify(payload) });
+          const inserted = await api("frappe.client.insert", { doc: JSON.stringify(payload) });
+          if (mappedNew && ["Purchase Receipt", "Purchase Invoice", "Payment Entry"].includes(dt) && inserted?.name) {
+            try {
+              await detail(dt, inserted.name);
+              const submitMessage =
+                dt === "Payment Entry"
+                  ? "Payment Entry saved as a draft. Submit it to update the invoice status."
+                  : dt + " saved. Submit it to update the purchase order status.";
+              toast(submitMessage);
+            } catch (error) {
+              toast(dt + " saved, but its details could not be loaded: " + error.message);
+            }
+            return;
+          }
         }
         toast(dt + " saved.");
         await navigate(Object.keys(dtMap).find((k) => dtMap[k] === dt) || "Dashboard");
@@ -1421,8 +1458,10 @@
       '<div class="status-row"><span class="status">Document: ' +
       esc(["Draft", "Submitted", "Cancelled"][doc.docstatus] || "Draft") +
       "</span>" +
-      (doc.workflow_state ? '<span class="status workflow">Workflow: ' + esc(doc.workflow_state) + "</span>" : "") +
-      (doc.status ? '<span class="status">' + esc(doc.status) + "</span>" : "") +
+      (dt === "Quotation"
+        ? '<span class="status workflow">Status: ' + esc(doc.workflow_state || doc.status || "—") + "</span>"
+        : (doc.workflow_state ? '<span class="status workflow">Workflow: ' + esc(doc.workflow_state) + "</span>" : "") +
+          (doc.status ? '<span class="status">' + esc(doc.status) + "</span>" : "")) +
       "</div>" +
       '<div class="panel"><h2>Record details</h2><div class="detail-grid">' +
       fields
@@ -1478,6 +1517,20 @@
       try {
         const latest = await api("frappe.client.get", { doctype: dt, name });
         await api(method, { doc: JSON.stringify(latest) });
+        if (dt === "Payment Entry" && method === "frappe.client.submit") {
+          const invoices = [
+            ...new Set(
+              (latest.references || [])
+                .filter((reference) => reference.reference_doctype === "Sales Invoice" && reference.reference_name)
+                .map((reference) => reference.reference_name)
+            ),
+          ];
+          if (invoices.length === 1) {
+            toast("Payment submitted. Refreshing the sales invoice status.");
+            await detail("Sales Invoice", invoices[0]);
+            return;
+          }
+        }
         toast(message);
         await detail(dt, name);
       } catch (e) {
@@ -1691,10 +1744,13 @@
       doc.docstatus === 1 && Number(doc.per_billed || 0) < 100
         ? [
             {
-              label: "＋ Create Purchase Invoice",
+              label: "Create New Purchase Invoice",
               targetDt: "Purchase Invoice",
-              method: "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice",
-              args: { source_name: name },
+              method: "frappe.model.mapper.make_mapped_doc",
+              args: {
+                method: "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice",
+                source_name: name,
+              },
               primary: true,
             },
           ]
@@ -1875,11 +1931,13 @@
         b.textContent = act.label;
         b.onclick = async () => {
           b.disabled = true;
+          b.textContent = "Creating " + act.targetDt + "...";
           try {
             const mapped = await api(act.method, act.args);
             await recordForm(act.targetDt, mapped, true);
           } catch (e) {
             b.disabled = false;
+            b.textContent = act.label;
             toast(e.message);
           }
         };
@@ -2029,6 +2087,33 @@
           if (row[field] && available.has(targetDt)) found.push([targetDt, row[field]]);
         });
       });
+      if (["Purchase Receipt", "Purchase Invoice"].includes(dt)) {
+        try {
+          const items = doc.items || [];
+          const purchaseOrders = [...new Set(items.map((row) => row.purchase_order).filter(Boolean))];
+          const purchaseOrderItems = [...new Set(items.map((row) => row.purchase_order_item).filter(Boolean))];
+          purchaseOrders.forEach((purchaseOrder) => found.push(["Purchase Order", purchaseOrder]));
+          if (purchaseOrders.length) {
+            for (const [source, target] of [
+              ["Purchase Receipt Item", "Purchase Receipt"],
+              ["Purchase Invoice Item", "Purchase Invoice"],
+            ]) {
+              const filters = purchaseOrderItems.length
+                ? { purchase_order_item: ["in", purchaseOrderItems] }
+                : { purchase_order: ["in", purchaseOrders] };
+              const rows = await api("frappe.client.get_list", {
+                doctype: source,
+                fields: ["parent"],
+                filters,
+                limit_page_length: 100,
+              });
+              rows.forEach((row) => found.push([target, row.parent]));
+            }
+          }
+        } catch (error) {
+          toast("Could not load related purchase documents: " + error.message);
+        }
+      }
       (doc.references || []).forEach((row) => {
         if (row.reference_doctype && row.reference_name && available.has(row.reference_doctype)) {
           found.push([row.reference_doctype, row.reference_name]);
