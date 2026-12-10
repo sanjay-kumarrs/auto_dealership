@@ -225,6 +225,7 @@
     "Purchase Order",
     "Purchase Receipt",
     "Purchase Invoice",
+    "Payment Entry",
   ]);
   const sellingDoctypes = new Set(["Quotation", "Sales Order", "Sales Invoice", "Delivery Note"]);
   const buyingDoctypes = new Set([
@@ -1022,6 +1023,9 @@
 
     const itemInput = tr.querySelector('[data-field="item_code"]');
     if (itemInput) {
+      if (initialRowData && itemInput.value.trim()) {
+        itemInput._lastLookedUp = itemInput.value.trim();
+      }
       const runLookup = () => {
         const value = itemInput.value.trim();
         if (!value) return;
@@ -1308,6 +1312,9 @@
             });
             if (!hasDomValue && !base.name) return;
             const merged = coerceDocNumbers(childFields, { ...base, ...domRow, doctype: f.options });
+            if (f.options === "Purchase Receipt Item" && "qty" in merged) {
+              merged.received_qty = Number(merged.qty || 0) + Number(merged.rejected_qty || 0);
+            }
             rows.push(merged);
           });
           payload[f.fieldname] = rows;
@@ -1590,6 +1597,198 @@
     };
   }
 
+  const flowActionsMap = {
+    "Material Request": (doc, name) =>
+      doc.docstatus === 1 && doc.status !== "Stopped"
+        ? [
+            {
+              label: "＋ Create Purchase Order",
+              targetDt: "Purchase Order",
+              method: "erpnext.stock.doctype.material_request.material_request.make_purchase_order",
+              args: { source_name: name },
+              primary: true,
+            },
+            {
+              label: "＋ Create Request for Quotation",
+              targetDt: "Request for Quotation",
+              method: "erpnext.stock.doctype.material_request.material_request.make_request_for_quotation",
+              args: { source_name: name },
+            },
+            {
+              label: "＋ Create Supplier Quotation",
+              targetDt: "Supplier Quotation",
+              method: "erpnext.stock.doctype.material_request.material_request.make_supplier_quotation",
+              args: { source_name: name },
+            },
+          ]
+        : [],
+    "Request for Quotation": (doc, name) => {
+      if (doc.docstatus !== 1) return [];
+      const suppliers = (doc.suppliers || []).map((s) => s.supplier).filter(Boolean);
+      if (!suppliers.length) {
+        return [
+          {
+            label: "＋ Create Supplier Quotation",
+            targetDt: "Supplier Quotation",
+            method: "erpnext.buying.doctype.request_for_quotation.request_for_quotation.make_supplier_quotation_from_rfq",
+            args: { source_name: name },
+            primary: true,
+          },
+        ];
+      }
+      return suppliers.map((sup, idx) => ({
+        label: suppliers.length === 1 ? "＋ Create Supplier Quotation" : "＋ Create Supplier Quotation · " + sup,
+        targetDt: "Supplier Quotation",
+        method: "erpnext.buying.doctype.request_for_quotation.request_for_quotation.make_supplier_quotation_from_rfq",
+        args: { source_name: name, for_supplier: sup },
+        primary: idx === 0,
+      }));
+    },
+    "Supplier Quotation": (doc, name) =>
+      doc.docstatus === 1
+        ? [
+            {
+              label: "＋ Create Purchase Order",
+              targetDt: "Purchase Order",
+              method: "erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_purchase_order",
+              args: { source_name: name },
+              primary: true,
+            },
+          ]
+        : [],
+    "Purchase Order": (doc, name) => {
+      if (doc.docstatus !== 1) return [];
+      const actions = [];
+      if (Number(doc.per_received || 0) < 100) {
+        actions.push({
+          label: "＋ Create Purchase Receipt",
+          targetDt: "Purchase Receipt",
+          method: "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt",
+          args: { source_name: name },
+          primary: true,
+        });
+      }
+      if (Number(doc.per_billed || 0) < 100) {
+        actions.push({
+          label: "＋ Create Purchase Invoice",
+          targetDt: "Purchase Invoice",
+          method: "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice",
+          args: { source_name: name },
+          primary: Number(doc.per_received || 0) >= 100,
+        });
+      }
+      if (Number(doc.per_billed || 0) < 100) {
+        actions.push({
+          label: "＋ Create Payment",
+          targetDt: "Payment Entry",
+          method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+          args: { dt: "Purchase Order", dn: name },
+        });
+      }
+      return actions;
+    },
+    "Purchase Receipt": (doc, name) =>
+      doc.docstatus === 1 && Number(doc.per_billed || 0) < 100
+        ? [
+            {
+              label: "＋ Create Purchase Invoice",
+              targetDt: "Purchase Invoice",
+              method: "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice",
+              args: { source_name: name },
+              primary: true,
+            },
+          ]
+        : [],
+    "Purchase Invoice": (doc, name) =>
+      doc.docstatus === 1 && Number(doc.outstanding_amount || 0) > 0
+        ? [
+            {
+              label: "＋ Create Payment",
+              targetDt: "Payment Entry",
+              method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+              args: { dt: "Purchase Invoice", dn: name },
+              primary: true,
+            },
+          ]
+        : [],
+    Opportunity: (doc, name) => [
+      {
+        label: "＋ Create Quotation",
+        targetDt: "Quotation",
+        method: "erpnext.crm.doctype.opportunity.opportunity.make_quotation",
+        args: { source_name: name },
+        primary: true,
+      },
+    ],
+    Quotation: (doc, name) =>
+      doc.docstatus === 1
+        ? [
+            {
+              label: "＋ Create Sales Order",
+              targetDt: "Sales Order",
+              method: "erpnext.selling.doctype.quotation.quotation.make_sales_order",
+              args: { source_name: name },
+              primary: true,
+            },
+          ]
+        : [],
+    "Sales Order": (doc, name) => {
+      if (doc.docstatus !== 1) return [];
+      const actions = [];
+      if (Number(doc.per_delivered || 0) < 100) {
+        actions.push({
+          label: "＋ Create Delivery Note",
+          targetDt: "Delivery Note",
+          method: "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note",
+          args: { source_name: name },
+          primary: true,
+        });
+      }
+      if (Number(doc.per_billed || 0) < 100) {
+        actions.push({
+          label: "＋ Create Sales Invoice",
+          targetDt: "Sales Invoice",
+          method: "erpnext.selling.doctype.sales_order.sales_order.make_sales_invoice",
+          args: { source_name: name },
+          primary: Number(doc.per_delivered || 0) >= 100,
+        });
+      }
+      if (Number(doc.per_billed || 0) < 100) {
+        actions.push({
+          label: "＋ Create Payment",
+          targetDt: "Payment Entry",
+          method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+          args: { dt: "Sales Order", dn: name },
+        });
+      }
+      return actions;
+    },
+    "Delivery Note": (doc, name) =>
+      doc.docstatus === 1 && Number(doc.per_billed || 0) < 100
+        ? [
+            {
+              label: "＋ Create Sales Invoice",
+              targetDt: "Sales Invoice",
+              method: "erpnext.stock.doctype.delivery_note.delivery_note.make_sales_invoice",
+              args: { source_name: name },
+              primary: true,
+            },
+          ]
+        : [],
+    "Sales Invoice": (doc, name) =>
+      doc.docstatus === 1 && Number(doc.outstanding_amount || 0) > 0
+        ? [
+            {
+              label: "＋ Create Payment",
+              targetDt: "Payment Entry",
+              method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+              args: { dt: "Sales Invoice", dn: name },
+              primary: true,
+            },
+          ]
+        : [],
+  };
+
   async function addRelatedRecordActions(dt, name) {
     const host = document.querySelector("#content");
     let doc;
@@ -1656,7 +1855,40 @@
       }
       opportunities.forEach((o) => addButton("Open opportunity · " + o.name, () => detail("Opportunity", o.name)));
       host.append(panel);
-    } else if (dt === "Opportunity" && doc.opportunity_from === "Lead" && doc.party_name) {
+      return;
+    }
+
+    const flowFactory = flowActionsMap[dt];
+    const flowActions = (flowFactory ? flowFactory(doc, name) : []).filter((a) => allowedByRole(a.targetDt, currentRoles));
+    if (flowActions.length) {
+      const panel = document.createElement("section");
+      panel.className = "panel related-panel";
+      panel.innerHTML =
+        '<h2>Next steps</h2><p class="muted">Create connected transactions directly from this ' +
+        esc(dt.toLowerCase()) +
+        ' with items and details carried forward.</p><div class="related-actions"></div>';
+      const actions = panel.querySelector(".related-actions");
+      flowActions.forEach((act) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "button" + (act.primary ? " button-primary" : "");
+        b.textContent = act.label;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const mapped = await api(act.method, act.args);
+            await recordForm(act.targetDt, mapped, true);
+          } catch (e) {
+            b.disabled = false;
+            toast(e.message);
+          }
+        };
+        actions.append(b);
+      });
+      host.append(panel);
+    }
+
+    if (dt === "Opportunity" && doc.opportunity_from === "Lead" && doc.party_name) {
       const panel = document.createElement("section");
       panel.className = "panel related-panel";
       panel.innerHTML = '<h2>Source lead</h2><button type="button" class="button related-open"></button>';
@@ -1741,18 +1973,23 @@
     ],
     "Material Request": [
       ["Request for Quotation Item", "Request for Quotation", "material_request"],
+      ["Supplier Quotation Item", "Supplier Quotation", "material_request"],
       ["Purchase Order Item", "Purchase Order", "material_request"],
     ],
     "Purchase Order": [
       ["Purchase Receipt Item", "Purchase Receipt", "purchase_order"],
       ["Purchase Invoice Item", "Purchase Invoice", "purchase_order"],
+      ["Payment Entry Reference", "Payment Entry", "reference_name", { reference_doctype: "Purchase Order" }],
     ],
     "Purchase Receipt": [["Purchase Invoice Item", "Purchase Invoice", "purchase_receipt"]],
+    Opportunity: [["Quotation", "Quotation", { opportunity: true }]],
     Quotation: [["Sales Order Item", "Sales Order", "prevdoc_docname"]],
     "Sales Order": [
       ["Delivery Note Item", "Delivery Note", "against_sales_order"],
       ["Sales Invoice Item", "Sales Invoice", "sales_order"],
+      ["Payment Entry Reference", "Payment Entry", "reference_name", { reference_doctype: "Sales Order" }],
     ],
+    "Delivery Note": [["Sales Invoice Item", "Sales Invoice", "delivery_note"]],
     "Sales Invoice": [["Payment Entry Reference", "Payment Entry", "reference_name", { reference_doctype: "Sales Invoice" }]],
     "Purchase Invoice": [["Payment Entry Reference", "Payment Entry", "reference_name", { reference_doctype: "Purchase Invoice" }]],
     Supplier: [
@@ -1772,8 +2009,32 @@
 
   async function addCrossReferences(dt, name) {
     const specs = relatedQueryMap[dt] || [];
-    if (!specs.length) return;
     const found = [];
+    try {
+      const doc = await api("frappe.client.get", { doctype: dt, name });
+      const available = new Set(Object.values(dtMap));
+      if (doc.opportunity && available.has("Opportunity")) found.push(["Opportunity", doc.opportunity]);
+      (doc.items || []).forEach((row) => {
+        [
+          ["material_request", "Material Request"],
+          ["request_for_quotation", "Request for Quotation"],
+          ["supplier_quotation", "Supplier Quotation"],
+          ["purchase_order", "Purchase Order"],
+          ["purchase_receipt", "Purchase Receipt"],
+          ["prevdoc_docname", "Quotation"],
+          ["against_sales_order", "Sales Order"],
+          ["sales_order", "Sales Order"],
+          ["delivery_note", "Delivery Note"],
+        ].forEach(([field, targetDt]) => {
+          if (row[field] && available.has(targetDt)) found.push([targetDt, row[field]]);
+        });
+      });
+      (doc.references || []).forEach((row) => {
+        if (row.reference_doctype && row.reference_name && available.has(row.reference_doctype)) {
+          found.push([row.reference_doctype, row.reference_name]);
+        }
+      });
+    } catch (_) {}
     for (const [source, target, fieldOrFilters, fixed = {}] of specs) {
       try {
         if (source.endsWith(" Item") || source === "Payment Entry Reference") {
