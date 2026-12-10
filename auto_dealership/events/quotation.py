@@ -61,16 +61,16 @@ def validate_quotation_approval(doc, method=None):
         )
 
     # Configured workflow states
-    pending_sales_manager = settings.pending_sales_manager_state
-    pending_management = settings.pending_management_state
-    approved_state = settings.approved_state
-    rejected_state = settings.rejected_state
+    pending_sales_manager = (settings.pending_sales_manager_state or "").strip()
+    pending_management = (settings.pending_management_state or "").strip()
+    approved_state = (settings.approved_state or "").strip()
+    rejected_state = (settings.rejected_state or "").strip()
 
     # Previous and current workflow states
     old_doc = doc.get_doc_before_save()
-    old_state = old_doc.workflow_state if old_doc else ""
+    old_state = ((old_doc.workflow_state if old_doc else "") or "").strip()
 
-    new_state = doc.workflow_state
+    new_state = (doc.workflow_state or "").strip()
     amount = flt(doc.grand_total)
 
     # Always validate discounts

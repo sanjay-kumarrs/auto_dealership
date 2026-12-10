@@ -24,15 +24,15 @@ def validate_purchase_order_approval(doc, method=None):
     management_role = settings.management_role
 
     pending_purchase_manager_state = (
-        settings.pending_purchase_manager_state
+        (settings.pending_purchase_manager_state or "").strip()
     )
 
     pending_management_state = (
-        settings.pending_management_state
+        (settings.pending_management_state or "").strip()
     )
 
-    approved_state = settings.approved_state
-    rejected_state = settings.rejected_state
+    approved_state = (settings.approved_state or "").strip()
+    rejected_state = (settings.rejected_state or "").strip()
 
     user = frappe.session.user
     roles = frappe.get_roles(user)
