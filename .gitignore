@@ -1,7 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage/
+
+# JavaScript
+node_modules/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Build and log output
+build/
+dist/
+*.log
+
+# Editor and OS files
 .DS_Store
-*.pyc
-*.egg-info
 *.swp
 tags
-node_modules
-__pycache__
